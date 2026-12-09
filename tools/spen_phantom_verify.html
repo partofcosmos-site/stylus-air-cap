@@ -1,0 +1,302 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>S-Pen Phantom — Web-BLE Bring-Up Console</title>
+<style>
+  :root {
+    --bg: #f4f3ef; --surface: #e6e4dd; --ink: #141413; --muted: #5a5955;
+    --line: #c9c6bc; --accent: #ea580c; --ok: #15803d; --warn: #b45309;
+    --mono: ui-monospace, "IBM Plex Mono", Consolas, monospace;
+    --sans: "Inter", system-ui, -apple-system, sans-serif;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--ink); font-family: var(--sans); line-height: 1.45; }
+  header { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; padding: 16px 24px; border-bottom: 1px solid var(--line); }
+  h1 { margin: 0; font-size: 18px; font-weight: 600; letter-spacing: -0.01em; }
+  .sub { font-size: 12px; color: var(--muted); font-family: var(--mono); }
+  .btn-row { display: flex; flex-wrap: wrap; gap: 8px; }
+  button, select, input { font-family: var(--sans); font-size: 13px; border: 1px solid var(--line); background: var(--bg); color: var(--ink); padding: 7px 12px; border-radius: 2px; cursor: pointer; }
+  button.primary { background: var(--accent); color: #fff; border-color: var(--accent); font-weight: 600; }
+  button:disabled { opacity: 0.45; cursor: not-allowed; }
+  main { display: grid; grid-template-columns: repeat(auto-fit, minmax(340px, 1fr)); gap: 16px; padding: 20px 24px; max-width: 1400px; margin: 0 auto; }
+  section { background: var(--surface); border: 1px solid var(--line); padding: 16px; }
+  h2 { margin: 0 0 12px; font-size: 13px; text-transform: uppercase; letter-spacing: 0.06em; color: var(--muted); border-bottom: 1px solid var(--line); padding-bottom: 6px; }
+  .grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 8px; }
+  .kv { background: var(--bg); border: 1px solid var(--line); padding: 8px 10px; }
+  .kv .k { font-size: 11px; color: var(--muted); text-transform: uppercase; }
+  .kv .v { font-family: var(--mono); font-size: 15px; font-weight: 600; margin-top: 2px; }
+  canvas { width: 100%; height: 180px; background: var(--bg); border: 1px solid var(--line); display: block; }
+  .log { font-family: var(--mono); font-size: 12px; background: var(--bg); border: 1px solid var(--line); height: 180px; overflow-y: auto; padding: 8px; }
+  .log-row { display: flex; justify-content: space-between; padding: 3px 0; border-bottom: 1px solid #eceae2; }
+  .badge { font-family: var(--mono); font-size: 11px; padding: 2px 6px; border: 1px solid var(--line); background: var(--bg); }
+  .badge.on { border-color: var(--ok); color: var(--ok); }
+  .field { display: flex; gap: 6px; margin-top: 8px; }
+  .field input { flex: 1; font-family: var(--mono); font-size: 12px; }
+</style>
+</head>
+<body>
+<header>
+  <div>
+    <h1>S-Pen Phantom — Web-BLE Bring-Up Console</h1>
+    <div class="sub">Vendor GATT v1.0 · Service 50480001-5350-454e-a170-7068616e746f</div>
+  </div>
+  <div class="btn-row">
+    <span id="connBadge" class="badge">DISCONNECTED</span>
+    <button id="btnConnect" class="primary">Connect BLE</button>
+    <button id="btnDemo">Simulated Demo Mode</button>
+    <button id="btnDisconnect" disabled>Disconnect</button>
+  </div>
+</header>
+
+<main>
+  <section>
+    <h2>Device Status (50480004)</h2>
+    <div class="grid">
+      <div class="kv"><div class="k">Battery</div><div id="valBatt" class="v">-- % (-- mV)</div></div>
+      <div class="kv"><div class="k">Firmware</div><div id="valFw" class="v">--</div></div>
+      <div class="kv"><div class="k">Beacons</div><div id="valBeacons" class="v">--</div></div>
+      <div class="kv"><div class="k">Uptime / TX</div><div id="valUptime" class="v">--</div></div>
+    </div>
+    <div class="btn-row" style="margin-top:12px;">
+      <button id="btnRing" class="primary" disabled>Ring 4 kHz Buzzer</button>
+      <button id="btnStopRing" disabled>Stop Buzzer</button>
+      <button id="btnShip" disabled>Ship Mode (System-OFF)</button>
+    </div>
+    <div class="field">
+      <select id="profileSel" disabled>
+        <option value="0">Profile 0: Universal Media</option>
+        <option value="1">Profile 1: Samsung Notes</option>
+        <option value="2">Profile 2: Camera</option>
+        <option value="3">Profile 3: Presentation</option>
+      </select>
+      <button id="btnProfile" disabled>Set Profile</button>
+    </div>
+  </section>
+
+  <section>
+    <h2>Live 6-Axis IMU Stream (50480003)</h2>
+    <canvas id="imuCanvas" width="600" height="180"></canvas>
+    <div class="btn-row" style="margin-top:10px; align-items:center;">
+      <button id="btnImu" disabled>Start IMU Stream</button>
+      <select id="imuRate">
+        <option value="10">10 Hz</option>
+        <option value="25" selected>25 Hz</option>
+        <option value="50">50 Hz</option>
+        <option value="100">100 Hz</option>
+      </select>
+      <span id="imuReadout" class="sub">ax=0 ay=0 az=0</span>
+    </div>
+  </section>
+
+  <section>
+    <h2>Air Actions &amp; Button Events (50480002)</h2>
+    <div id="eventLog" class="log"></div>
+    <div class="btn-row" style="margin-top:10px;">
+      <button id="btnClearLog">Clear Log</button>
+      <button id="btnLedCyan" disabled>LED Cyan Test</button>
+      <button id="btnLedOff" disabled>LED Off</button>
+    </div>
+  </section>
+
+  <section>
+    <h2>Beacon Provisioning (50480005 / 50480006)</h2>
+    <div class="sub">Apple Find My 28-byte P-224 key (56 hex chars)</div>
+    <div class="field">
+      <input id="inFindMy" placeholder="56 hex chars (28 bytes)" />
+      <button id="btnSetFindMy" disabled>Write 0x05</button>
+    </div>
+    <div class="sub" style="margin-top:10px;">Google Find Hub (FMDN) 20-byte EID (40 hex chars)</div>
+    <div class="field">
+      <input id="inFhn" placeholder="40 hex chars (20 bytes)" />
+      <button id="btnSetFhn" disabled>Write 0x06</button>
+    </div>
+    <div class="sub" style="margin-top:10px;">Last CONTROL_ACK: <span id="valAck">--</span></div>
+  </section>
+</main>
+
+<script>
+const UUID = {
+  SVC: '50480001-5350-454e-a170-7068616e746f',
+  EVENT_TX: '50480002-5350-454e-a170-7068616e746f',
+  IMU_STREAM: '50480003-5350-454e-a170-7068616e746f',
+  STATUS: '50480004-5350-454e-a170-7068616e746f',
+  CONTROL_RX: '50480005-5350-454e-a170-7068616e746f',
+  CONTROL_ACK: '50480006-5350-454e-a170-7068616e746f'
+};
+const OPCODES = {
+  0x10: 'FLICK_UP', 0x11: 'FLICK_DOWN', 0x12: 'FLICK_LEFT', 0x13: 'FLICK_RIGHT',
+  0x14: 'CIRCLE_CW', 0x15: 'CIRCLE_CCW', 0x20: 'BTN_SINGLE', 0x21: 'BTN_DOUBLE',
+  0x22: 'BTN_LONG', 0x30: 'FIND_TABLET_RING', 0x31: 'FIND_TABLET_STOP'
+};
+const $ = id => document.getElementById(id);
+const state = {
+  device: null, ctrlChar: null, demo: false, imuRunning: false,
+  demoTimers: [], demoBuzzerTimer: null, demoImuTimer: null,
+  demoUptime: 1420, demoProfile: 1, demoBeacons: 0x07, demoFlags: 0x00,
+  imuBuf: []
+};
+
+function setConnectedUI(connected, label) {
+  $('connBadge').textContent = label;
+  $('connBadge').className = 'badge' + (connected ? ' on' : '');
+  ['btnDisconnect','btnRing','btnStopRing','btnShip','profileSel','btnProfile','btnImu',
+   'btnLedCyan','btnLedOff','btnSetFindMy','btnSetFhn'].forEach(id => $(id).disabled = !connected);
+}
+
+function logEvent(opcode, conf, ts) {
+  const row = document.createElement('div');
+  row.className = 'log-row';
+  const name = OPCODES[opcode] || ('0x' + opcode.toString(16).padStart(2,'0'));
+  row.innerHTML = `<span>${name} (0x${opcode.toString(16).padStart(2,'0')})</span><span>conf=${conf}% · ${ts}ms</span>`;
+  $('eventLog').prepend(row);
+}
+
+function handleStatus(dv) {
+  if (dv.byteLength < 16) return;
+  const fw = `v${dv.getUint8(0)}.${dv.getUint8(1)}.${dv.getUint8(2)}`;
+  const soc = dv.getUint8(3);
+  const mv = dv.getUint16(4, true);
+  const bmask = dv.getUint8(6);
+  const prof = dv.getUint8(7);
+  const tx = dv.getInt8(8);
+  const flags = dv.getUint8(9);
+  const up = dv.getUint32(12, true);
+  const bStr = [(bmask&1)?'HOGP':'',(bmask&2)?'FindMy':'',(bmask&4)?'FHN':''].filter(Boolean).join(' + ') || 'NONE';
+  $('valBatt').textContent = `${soc}% (${mv} mV)`;
+  $('valFw').textContent = fw;
+  $('valBeacons').textContent = bStr;
+  $('valUptime').textContent = `${up}s / ${tx} dBm`;
+  $('profileSel').value = String(prof & 0x03);
+  state.imuRunning = Boolean(flags & 0x10);
+  $('btnImu').textContent = state.imuRunning ? 'Stop IMU Stream' : 'Start IMU Stream';
+}
+
+function drawImu(ax, ay, az, gx, gy, gz) {
+  state.imuBuf.push([ax/1000, ay/1000, az/1000]);
+  if (state.imuBuf.length > 150) state.imuBuf.shift();
+  $('imuReadout').textContent = `ax=${ax} ay=${ay} az=${az} mg | gx=${gx} gy=${gy} gz=${gz}`;
+  const ctx = $('imuCanvas').getContext('2d');
+  ctx.clearRect(0, 0, 600, 180);
+  const colors = ['#ea580c', '#141413', '#15803d'];
+  for (let ch = 0; ch < 3; ch++) {
+    ctx.beginPath(); ctx.strokeStyle = colors[ch]; ctx.lineWidth = 1.5;
+    state.imuBuf.forEach((pt, i) => {
+      const x = (i / 150) * 600;
+      const y = 90 - Math.max(-2, Math.min(2, pt[ch])) * 38;
+      if (i === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
+    });
+    ctx.stroke();
+  }
+}
+
+async function sendControl(bytes) {
+  if (state.demo) { handleDemoCmd(bytes); return; }
+  if (!state.ctrlChar) return;
+  const u8 = new Uint8Array(bytes);
+  if (state.ctrlChar.properties.write) await state.ctrlChar.writeValueWithResponse(u8);
+  else await state.ctrlChar.writeValueWithoutResponse(u8);
+}
+
+function emitDemoStatus() {
+  if (!state.demo) return;
+  const buf = new ArrayBuffer(16); const dv = new DataView(buf);
+  dv.setUint8(0,1); dv.setUint8(1,0); dv.setUint8(2,0); dv.setUint8(3,88);
+  dv.setUint16(4, 4045, true); dv.setUint8(6, state.demoBeacons); dv.setUint8(7, state.demoProfile);
+  dv.setInt8(8, 0); dv.setUint8(9, state.demoFlags); dv.setUint16(10, 0, true);
+  dv.setUint32(12, state.demoUptime++, true);
+  handleStatus(dv);
+}
+
+function handleDemoCmd(bytes) {
+  const cmd = bytes[0];
+  if (cmd === 0x01) {
+    state.demoFlags |= 0x20;
+    if (state.demoBuzzerTimer) clearTimeout(state.demoBuzzerTimer);
+    state.demoBuzzerTimer = setTimeout(() => { state.demoFlags &= ~0x20; emitDemoStatus(); }, 5000);
+  } else if (cmd === 0x02) {
+    if (state.demoBuzzerTimer) { clearTimeout(state.demoBuzzerTimer); state.demoBuzzerTimer = null; }
+    state.demoFlags &= ~0x20;
+  } else if (cmd === 0x03) {
+    const en = bytes[1] === 1;
+    if (state.demoImuTimer) { clearInterval(state.demoImuTimer); state.demoImuTimer = null; }
+    if (en) {
+      state.demoFlags |= 0x10;
+      const hz = Math.max(5, Math.min(100, bytes[2] || 25));
+      let t = 0;
+      state.demoImuTimer = setInterval(() => {
+        t += 0.15;
+        drawImu(Math.round(Math.sin(t)*420), Math.round(Math.cos(t*0.7)*280), 980, Math.round(Math.cos(t)*650), 120, -80);
+      }, Math.round(1000 / hz));
+    } else { state.demoFlags &= ~0x10; }
+  } else if (cmd === 0x04) { state.demoProfile = bytes[1] & 3; }
+  else if (cmd === 0x05) { state.demoBeacons |= 0x02; }
+  else if (cmd === 0x06) { state.demoBeacons |= 0x04; }
+  $('valAck').textContent = `cmd=0x${cmd.toString(16).padStart(2,'0')} STATUS_OK`;
+  emitDemoStatus();
+}
+
+function disconnectAll() {
+  state.demo = false;
+  if (state.demoBuzzerTimer) { clearTimeout(state.demoBuzzerTimer); state.demoBuzzerTimer = null; }
+  if (state.demoImuTimer) { clearInterval(state.demoImuTimer); state.demoImuTimer = null; }
+  state.demoTimers.forEach(clearInterval); state.demoTimers = [];
+  if (state.device && state.device.gatt.connected) state.device.gatt.disconnect();
+  state.device = null; state.ctrlChar = null; state.imuRunning = false;
+  setConnectedUI(false, 'DISCONNECTED');
+}
+
+$('btnConnect').onclick = async () => {
+  try {
+    const dev = await navigator.bluetooth.requestDevice({ filters: [{ services: [UUID.SVC] }] });
+    state.device = dev; dev.addEventListener('gattserverdisconnected', disconnectAll);
+    const srv = await (await dev.gatt.connect()).getPrimaryService(UUID.SVC);
+    state.ctrlChar = await srv.getCharacteristic(UUID.CONTROL_RX);
+    const ev = await srv.getCharacteristic(UUID.EVENT_TX);
+    await ev.startNotifications();
+    ev.addEventListener('characteristicvaluechanged', e => {
+      const d = e.target.value; if (d.byteLength >= 8) logEvent(d.getUint8(1), d.getUint8(2), d.getUint32(4, true));
+    });
+    const st = await srv.getCharacteristic(UUID.STATUS);
+    await st.startNotifications();
+    st.addEventListener('characteristicvaluechanged', e => handleStatus(e.target.value));
+    handleStatus(await st.readValue());
+    const im = await srv.getCharacteristic(UUID.IMU_STREAM);
+    await im.startNotifications();
+    im.addEventListener('characteristicvaluechanged', e => {
+      const d = e.target.value; if (d.byteLength >= 12) drawImu(d.getInt16(0,true),d.getInt16(2,true),d.getInt16(4,true),d.getInt16(6,true),d.getInt16(8,true),d.getInt16(10,true));
+    });
+    const ak = await srv.getCharacteristic(UUID.CONTROL_ACK);
+    await ak.startNotifications();
+    ak.addEventListener('characteristicvaluechanged', e => {
+      const d = e.target.value; if (d.byteLength >= 6) $('valAck').textContent = `cmd=0x${d.getUint8(0).toString(16)} status=${d.getUint8(1)} detail=${d.getUint32(2,true)}`;
+    });
+    setConnectedUI(true, 'BLE CONNECTED');
+  } catch (err) { $('valAck').textContent = 'BLE error: ' + err.message; }
+};
+
+$('btnDemo').onclick = () => {
+  disconnectAll(); state.demo = true; setConnectedUI(true, 'DEMO MODE'); emitDemoStatus();
+  const ops = [0x10, 0x12, 0x14, 0x20, 0x13, 0x15]; let idx = 0;
+  state.demoTimers.push(setInterval(() => { emitDemoStatus(); logEvent(ops[idx++ % ops.length], 92, Date.now() & 0xffff); }, 2800));
+};
+$('btnDisconnect').onclick = disconnectAll;
+$('btnRing').onclick = () => sendControl([0x01, 0x01, 0x32]);
+$('btnStopRing').onclick = () => sendControl([0x02]);
+$('btnShip').onclick = () => sendControl([0x08]);
+$('btnProfile').onclick = () => sendControl([0x04, Number($('profileSel').value)]);
+$('btnImu').onclick = () => sendControl([0x03, state.imuRunning ? 0 : 1, Number($('imuRate').value)]);
+$('btnLedCyan').onclick = () => sendControl([0x07, 0, 220, 255]);
+$('btnLedOff').onclick = () => sendControl([0x07, 0, 0, 0]);
+$('btnClearLog').onclick = () => { $('eventLog').innerHTML = ''; };
+function hexToBytes(hex, expected) {
+  const clean = hex.replace(/[^0-9a-fA-F]/g, '');
+  if (clean.length !== expected * 2) throw new Error(`Need ${expected*2} hex chars`);
+  return Array.from({length: expected}, (_, i) => parseInt(clean.slice(i*2, i*2+2), 16));
+}
+$('btnSetFindMy').onclick = () => { try { sendControl([0x05, ...hexToBytes($('inFindMy').value, 28)]); } catch(e) { $('valAck').textContent = e.message; } };
+$('btnSetFhn').onclick = () => { try { sendControl([0x06, ...hexToBytes($('inFhn').value, 20), 0x00]); } catch(e) { $('valAck').textContent = e.message; } };
+</script>
+</body>
+</html>

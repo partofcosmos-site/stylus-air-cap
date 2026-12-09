@@ -1,0 +1,218 @@
+/*
+ * S-Pen Phantom — nRF54L15 Devicetree Overlay (NCS v3.3+)
+ * Target: nrf54l15dk/nrf54l15/cpuapp
+ * SPDX-License-Identifier: Apache-2.0
+ */
+
+#include <zephyr/dt-bindings/adc/adc.h>
+#include <zephyr/dt-bindings/adc/nrf-saadc.h>
+#include <zephyr/dt-bindings/gpio/gpio.h>
+#include <zephyr/dt-bindings/pwm/pwm.h>
+
+/ {
+    aliases {
+        imu0 = &lsm6dsv16x_imu;
+        air-btn = &btn_air_act;
+        imu-int1 = &imu_int1_pin;
+        chg-stat = &chg_stat_pin;
+        adc-en = &adc_en_pin;
+        led-r = &pwm_led_r;
+        led-g = &pwm_led_g;
+        led-b = &pwm_led_b;
+        buzzer = &pwm_buzzer;
+        watchdog0 = &wdt31;
+    };
+
+    zephyr,user {
+        io-channels = <&adc 0>;
+        adc-en-gpios = <&gpio0 4 GPIO_ACTIVE_HIGH>;
+        imu-int1-gpios = <&gpio0 2 GPIO_ACTIVE_HIGH>;
+        btn-air-act-gpios = <&gpio0 3 (GPIO_PULL_UP | GPIO_ACTIVE_LOW)>;
+        chg-stat-gpios = <&gpio1 5 (GPIO_PULL_UP | GPIO_ACTIVE_LOW)>;
+    };
+
+    gpio_keys {
+        compatible = "gpio-keys";
+
+        btn_air_act: btn_air_act {
+            gpios = <&gpio0 3 (GPIO_PULL_UP | GPIO_ACTIVE_LOW)>;
+            label = "BTN_AIR_ACT_N";
+        };
+
+        imu_int1_pin: imu_int1_pin {
+            gpios = <&gpio0 2 GPIO_ACTIVE_HIGH>;
+            label = "IMU_INT1";
+        };
+
+        chg_stat_pin: chg_stat_pin {
+            gpios = <&gpio1 5 (GPIO_PULL_UP | GPIO_ACTIVE_LOW)>;
+            label = "CHG_STAT_N";
+        };
+    };
+
+    gpio_leds {
+        compatible = "gpio-leds";
+
+        adc_en_pin: adc_en_pin {
+            gpios = <&gpio0 4 GPIO_ACTIVE_HIGH>;
+            label = "ADC_EN";
+        };
+    };
+
+    pwm_leds {
+        compatible = "pwm-leds";
+
+        pwm_led_r: pwm_led_r {
+            pwms = <&pwm20 0 PWM_USEC(1000) PWM_POLARITY_NORMAL>;
+            label = "LED_R";
+        };
+
+        pwm_buzzer: pwm_buzzer {
+            pwms = <&pwm20 1 PWM_HZ(4000) PWM_POLARITY_NORMAL>;
+            label = "BUZZER";
+        };
+
+        pwm_led_g: pwm_led_g {
+            pwms = <&pwm20 2 PWM_USEC(1000) PWM_POLARITY_NORMAL>;
+            label = "LED_G";
+        };
+
+        pwm_led_b: pwm_led_b {
+            pwms = <&pwm20 3 PWM_USEC(1000) PWM_POLARITY_NORMAL>;
+            label = "LED_B";
+        };
+    };
+};
+
+/* Free P1.02 (LED_G) and P1.03 (LED_B) from NFCT peripheral */
+&uicr {
+    nfct-pins-as-gpios;
+};
+
+/* Disable unused external LFXO (internal 32 kHz LFRC enabled in prj.conf) */
+&lfxo {
+    status = "disabled";
+};
+
+/* Disable unused serial/NFC peripherals for minimum idle current */
+&nfct {
+    status = "disabled";
+};
+
+&uart20 {
+    status = "disabled"; /* Frees P1.04 (AIN0) and P1.05 (CHG_STAT_N) */
+};
+
+&uart21 {
+    status = "disabled";
+};
+
+&uart30 {
+    status = "disabled"; /* Shared instance 30 reserved for i2c30 */
+};
+
+&spi00 {
+    status = "disabled";
+};
+
+&spi21 {
+    status = "disabled";
+};
+
+&spi30 {
+    status = "disabled"; /* Shared instance 30 reserved for i2c30 */
+};
+
+/* Pin control definitions */
+&pinctrl {
+    i2c30_default: i2c30_default {
+        group1 {
+            psels = <NRF_PSEL(TWIM_SDA, 0, 0)>,
+                    <NRF_PSEL(TWIM_SCL, 0, 1)>;
+            bias-pull-up;
+        };
+    };
+
+    i2c30_sleep: i2c30_sleep {
+        group1 {
+            psels = <NRF_PSEL(TWIM_SDA, 0, 0)>,
+                    <NRF_PSEL(TWIM_SCL, 0, 1)>;
+            low-power-enable;
+        };
+    };
+
+    pwm20_default: pwm20_default {
+        group1 {
+            psels = <NRF_PSEL(PWM_OUT0, 1, 0)>, /* LED_R  */
+                    <NRF_PSEL(PWM_OUT1, 1, 1)>, /* BUZZER */
+                    <NRF_PSEL(PWM_OUT2, 1, 2)>, /* LED_G  */
+                    <NRF_PSEL(PWM_OUT3, 1, 3)>; /* LED_B  */
+        };
+    };
+
+    pwm20_sleep: pwm20_sleep {
+        group1 {
+            psels = <NRF_PSEL(PWM_OUT0, 1, 0)>,
+                    <NRF_PSEL(PWM_OUT1, 1, 1)>,
+                    <NRF_PSEL(PWM_OUT2, 1, 2)>,
+                    <NRF_PSEL(PWM_OUT3, 1, 3)>;
+            low-power-enable;
+        };
+    };
+};
+
+/* TWIM30 (Port 0 domain): 400 kHz I2C bus for LSM6DSV16X IMU */
+&i2c30 {
+    status = "okay";
+    compatible = "nordic,nrf-twim";
+    clock-frequency = <I2C_BITRATE_FAST>;
+    pinctrl-0 = <&i2c30_default>;
+    pinctrl-1 = <&i2c30_sleep>;
+    pinctrl-names = "default", "sleep";
+
+    lsm6dsv16x_imu: lsm6dsv16x@6a {
+        compatible = "st,lsm6dsv16x";
+        reg = <0x6a>;
+        irq-gpios = <&gpio0 2 GPIO_ACTIVE_HIGH>;
+        int1-gpios = <&gpio0 2 GPIO_ACTIVE_HIGH>;
+        status = "okay";
+    };
+};
+
+/* PWM20 (Port 1 domain): RGB LED (ch0, ch2, ch3) + Piezo Buzzer (ch1) */
+&pwm20 {
+    status = "okay";
+    pinctrl-0 = <&pwm20_default>;
+    pinctrl-1 = <&pwm20_sleep>;
+    pinctrl-names = "default", "sleep";
+};
+
+/* SAADC Channel 0: Battery divider on AIN0 (P1.04) */
+&adc {
+    status = "okay";
+    #address-cells = <1>;
+    #size-cells = <0>;
+
+    channel@0 {
+        reg = <0>;
+        zephyr,gain = "ADC_GAIN_1_2";
+        zephyr,reference = "ADC_REF_INTERNAL";
+        zephyr,acquisition-time = <ADC_ACQ_TIME(ADC_ACQ_TIME_MICROSECONDS, 40)>;
+        zephyr,input-positive = <NRF_SAADC_AIN0>; /* P1.04 */
+        zephyr,resolution = <12>;
+    };
+};
+
+/* Enable Port 0 and Port 1 GPIO controllers (System-OFF SENSE/DETECT capable) */
+&gpio0 {
+    status = "okay";
+};
+
+&gpio1 {
+    status = "okay";
+};
+
+/* Enable Watchdog */
+&wdt31 {
+    status = "okay";
+};

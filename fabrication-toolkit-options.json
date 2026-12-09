@@ -1,0 +1,20 @@
+{
+  "outputPath": "production",
+  "ARCHIVE_NAME": "spen-phantom-gerbers",
+  "EXTRA_LAYERS": "In1.Cu,In2.Cu",
+  "ALL_ACTIVE_LAYERS": true,
+  "EXTEND_EDGE_CUT": false,
+  "ALTERNATIVE_EDGE_CUT": false,
+  "AUTO_TRANSLATE": true,
+  "AUTO_FILL_DNP": false,
+  "EXCLUDE_DNP": true,
+  "OPEN_BROWSER": false,
+  "NO_BACKUP_ARCHIVE": true,
+  "layers": 4,
+  "boardStackup": "JLCPCB_JLC04161H-7628_4Layer",
+  "assemblyType": "JLCPCB_Economic_PCBA",
+  "generateGerbers": true,
+  "generateDrill": true,
+  "generateBOM": true,
+  "generateCPL": true
+}

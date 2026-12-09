@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">S-Pen Phantom</string>
+    <string name="accessibility_service_label">S-Pen Phantom Air Actions</string>
+    <string name="accessibility_service_description">Translates S-Pen Phantom BLE gestures into zero-root Air Actions for Samsung Notes, Camera, Media, and Presentations.</string>
+</resources>
