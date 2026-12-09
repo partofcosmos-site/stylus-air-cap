@@ -1,2 +1,4 @@
 Comment,Designator,Footprint,LCSC Part #,MPN,Description,Assembly_Note
-LSM6DSV16XTR,U6,Package_LGA:Bosch_LGA-14_3x2.5mm_P0.5mm,C5267406,LSM6DSV16XTR,ST 6-Axis IMU with 10.5uA ASC / Qvar / MLC (Hand Reflow DNP),Hand-reflow after JLCPCB Economic PCBA
+LSM6DSV16XTR,U6,Package_LGA:Bosch_LGA-14_3x2.5mm_P0.5mm,C5267406,LSM6DSV16XTR,ST 6-Axis IMU with 10.5uA ASC / Qvar / MLC (Hand Reflow DNP),Hand-reflow after JLCPCB Economic PCBA to preserve Economic tier
+DNP (RF Pi Shunt 1),C1,Capacitor_SMD:C_0402_1005Metric,DNP,DNP,RF Pi-Network Shunt Pad 1 (2.4 GHz VNA tuning),Leave DNP for initial 50-ohm bring-up with 0R L2 thru
+DNP (RF Pi Shunt 2),C2,Capacitor_SMD:C_0402_1005Metric,DNP,DNP,RF Pi-Network Shunt Pad 2 (2.4 GHz VNA tuning),Leave DNP for initial 50-ohm bring-up with 0R L2 thru
