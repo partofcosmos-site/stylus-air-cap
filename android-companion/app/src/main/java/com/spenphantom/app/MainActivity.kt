@@ -147,38 +147,28 @@ private val RamsDaylightColorScheme = lightColorScheme(
 // S-Pen Phantom Vendor GATT Protocol Constants (50480001..0006)
 // ---------------------------------------------------------------------------
 object PhantomGattSpec {
-    val SERVICE_UUID: UUID = UUID.fromString("50480001-5048-414E-544F-4D5350454E00")
-    val CHAR_GESTURE_NOTIFY: UUID = UUID.fromString("50480002-5048-414E-544F-4D5350454E00")
-    val CHAR_PROFILE_CONFIG: UUID = UUID.fromString("50480003-5048-414E-544F-4D5350454E00")
-    val CHAR_FEEDBACK_CTRL: UUID = UUID.fromString("50480004-5048-414E-544F-4D5350454E00")
-    val CHAR_TELEMETRY: UUID = UUID.fromString("50480005-5048-414E-544F-4D5350454E00")
-    val CHAR_BEACON_PROV: UUID = UUID.fromString("50480006-5048-414E-544F-4D5350454E00")
-    val CCCD_UUID: UUID = UUID.fromString("00002902-0000-1000-8000-00805F9B34FB")
+    val SERVICE_UUID: UUID = SPenPhantomGatt.SERVICE_UUID
+    val CHAR_GESTURE_NOTIFY: UUID = SPenPhantomGatt.EVENT_TX_UUID
+    val CHAR_PROFILE_CONFIG: UUID = SPenPhantomGatt.CONTROL_RX_UUID
+    val CHAR_FEEDBACK_CTRL: UUID = SPenPhantomGatt.CONTROL_RX_UUID
+    val CHAR_TELEMETRY: UUID = SPenPhantomGatt.STATUS_UUID
+    val CHAR_BEACON_PROV: UUID = SPenPhantomGatt.CONTROL_RX_UUID
+    val CCCD_UUID: UUID = SPenPhantomGatt.CCCD_UUID
 
-    const val CMD_RING_BUZZER_START: Byte = 0x01
-    const val CMD_RING_BUZZER_STOP: Byte = 0x02
+    const val CMD_RING_BUZZER_START: Byte = SPenPhantomGatt.CMD_BUZZER_RING.toByte()
+    const val CMD_RING_BUZZER_STOP: Byte = SPenPhantomGatt.CMD_BUZZER_RING.toByte()
 
     const val COMPANY_ID_APPLE_FIND_MY: String = "0x004C"
     const val SERVICE_UUID_GOOGLE_FMDN: String = "0xFEAA"
 
-    fun decodeGestureOpcode(opcode: Int): String = when (opcode) {
-        0x10 -> "SINGLE_CLICK"
-        0x11 -> "DOUBLE_CLICK"
-        0x12 -> "LONG_PRESS"
-        0x20 -> "FLICK_UP"
-        0x21 -> "FLICK_DOWN"
-        0x22 -> "FLICK_LEFT"
-        0x23 -> "FLICK_RIGHT"
-        0x30 -> "CIRCLE_CW"
-        0x31 -> "CIRCLE_CCW"
-        else -> "CUSTOM_OP"
-    }
+    fun decodeGestureOpcode(opcode: Int): String =
+        SPenPhantomGatt.GestureOpcode.fromCode(opcode)?.name ?: "CUSTOM_OP"
 }
 
 // ---------------------------------------------------------------------------
 // Domain State Models
 // ---------------------------------------------------------------------------
-enum class ConnectionState(val label: String) {
+enum class UiConnectionState(val label: String) {
     DISCONNECTED("DISCONNECTED"),
     ASSOCIATING("ASSOCIATING"),
     CONNECTING("CONNECTING"),
@@ -208,7 +198,7 @@ data class GestureEventEntry(
 )
 
 data class PhantomUiState(
-    val connectionState: ConnectionState = ConnectionState.DISCONNECTED,
+    val connectionState: UiConnectionState = UiConnectionState.DISCONNECTED,
     val pairedDeviceName: String = "EJ-PX510 Phantom",
     val pairedAddress: String? = null,
     val vbatMv: Int = 3980,
@@ -318,7 +308,7 @@ class PhantomBleController(private val appContext: Context) {
                     rssiFilter.reset()
                     _uiState.update {
                         it.copy(
-                            connectionState = ConnectionState.CONNECTED,
+                            connectionState = UiConnectionState.CONNECTED,
                             pairedAddress = gatt.device.address,
                             pairedDeviceName = gatt.device.name ?: it.pairedDeviceName,
                             statusNotice = null
@@ -332,10 +322,10 @@ class PhantomBleController(private val appContext: Context) {
                 BluetoothProfile.STATE_DISCONNECTED -> {
                     stopRssiPolling()
                     val separated = _uiState.value.separationAlertEnabled &&
-                        _uiState.value.connectionState == ConnectionState.CONNECTED
+                        _uiState.value.connectionState == UiConnectionState.CONNECTED
                     _uiState.update {
                         it.copy(
-                            connectionState = if (separated) ConnectionState.SEPARATED else ConnectionState.DISCONNECTED,
+                            connectionState = if (separated) UiConnectionState.SEPARATED else UiConnectionState.DISCONNECTED,
                             isBuzzerRinging = false,
                             appleFindMyState = if (it.appleFindMyState == BeaconState.STANDBY) {
                                 BeaconState.BEACONING
@@ -440,7 +430,7 @@ class PhantomBleController(private val appContext: Context) {
         bluetoothGatt?.close()
         _uiState.update {
             it.copy(
-                connectionState = ConnectionState.CONNECTING,
+                connectionState = UiConnectionState.CONNECTING,
                 pairedAddress = device.address,
                 pairedDeviceName = device.name ?: "S-Pen Phantom",
                 statusNotice = null
@@ -489,7 +479,7 @@ class PhantomBleController(private val appContext: Context) {
     fun setAssociatingState(active: Boolean, notice: String? = null) {
         _uiState.update {
             it.copy(
-                connectionState = if (active) ConnectionState.ASSOCIATING else it.connectionState,
+                connectionState = if (active) UiConnectionState.ASSOCIATING else it.connectionState,
                 statusNotice = notice
             )
         }
@@ -532,7 +522,7 @@ class PhantomBleController(private val appContext: Context) {
                 } else {
                     _uiState.value.firmwareVersion
                 }
-                val connected = _uiState.value.connectionState == ConnectionState.CONNECTED
+                val connected = _uiState.value.connectionState == UiConnectionState.CONNECTED
                 _uiState.update {
                     it.copy(
                         vbatMv = vbatMv,
@@ -984,10 +974,10 @@ private fun TopStatusHeader(
     onPairClick: () -> Unit
 ) {
     val badgeColor = when (state.connectionState) {
-        ConnectionState.CONNECTED -> RamsSignalGreen
-        ConnectionState.CONNECTING, ConnectionState.ASSOCIATING -> RamsSignalAmber
-        ConnectionState.SEPARATED -> RamsSignalOrange
-        ConnectionState.DISCONNECTED -> RamsInkMuted
+        UiConnectionState.CONNECTED -> RamsSignalGreen
+        UiConnectionState.CONNECTING, UiConnectionState.ASSOCIATING -> RamsSignalAmber
+        UiConnectionState.SEPARATED -> RamsSignalOrange
+        UiConnectionState.DISCONNECTED -> RamsInkMuted
     }
 
     Column(
@@ -1136,7 +1126,7 @@ private fun FindMySPenCard(
     val proximityFraction = RssiKalmanFilter.proximityNormalized(state.filteredRssiDbm)
     val band = RssiKalmanFilter.proximityBand(
         distanceMeters = state.estimatedDistanceMeters,
-        connected = state.connectionState == ConnectionState.CONNECTED
+        connected = state.connectionState == UiConnectionState.CONNECTED
     )
 
     Column(
