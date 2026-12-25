@@ -1,0 +1,27 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 880 156" width="880" height="156" role="img" aria-label="stylus-air-cap: 3.76 g slip-on nRF54L15 tailcap for passive Wacom EMR styli.">
+  <defs>
+    <style>
+      .sans { font-family: -apple-system, BlinkMacSystemFont, "Helvetica Neue", Helvetica, Arial, sans-serif; }
+      .mono { font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; }
+    </style>
+  </defs>
+  <rect x="0.5" y="0.5" width="879" height="155" rx="12" fill="#faf9f6" stroke="#d6d3c8" stroke-width="1"/>
+  <!-- Right technical schematic bay -->
+  <rect x="656" y="14" width="210" height="128" rx="8" fill="#efede6" stroke="#e5e2d9" stroke-width="1"/>
+  <g transform="translate(761, 78)">
+    <rect x="-14" y="-44" width="28" height="72" rx="14" fill="none" stroke="#292826" stroke-width="1.6"/>
+        <line x1="-14" y1="4" x2="14" y2="4" stroke="#8a867c" stroke-width="1"/>
+        <rect x="-7" y="-28" width="14" height="22" rx="2" fill="none" stroke="#8a867c" stroke-width="1"/>
+        <circle cx="0" cy="-17" r="2.8" fill="#ea580c"/>
+        <path d="M -30 -30 A 34 34 0 0 1 30 -30" fill="none" stroke="#ea580c" stroke-width="1.3" opacity="0.85"/>
+        <path d="M -42 -40 A 48 48 0 0 1 42 -40" fill="none" stroke="#8a867c" stroke-width="1" stroke-dasharray="2 3"/>
+        <text x="0" y="46" text-anchor="middle" class="mono" font-size="10" fill="#5c5a54">nRF54L15 · 75 dB</text>
+  </g>
+  <!-- Left editorial header -->
+  <circle cx="30" cy="34" r="3.5" fill="#ea580c"/>
+  <text x="42" y="38" class="mono" font-size="11.5" letter-spacing="1.1" fill="#5c5a54">OPEN HARDWARE · 4-LAYER KICAD PCB</text>
+  <text x="26" y="84" class="sans" font-size="34" font-weight="700" letter-spacing="-0.9" fill="#141413">stylus-air-cap</text>
+  <text x="28" y="112" class="sans" font-size="14.5" fill="#5c5a54">3.76 g slip-on nRF54L15 tailcap for passive Wacom EMR styli.</text>
+  <line x1="26" y1="128" x2="632" y2="128" stroke="#d6d3c8" stroke-width="1"/>
+  <text x="26" y="144" class="mono" font-size="11" fill="#9c998f">partofcosmos-site/stylus-air-cap  ·  8x30 mm · Apple Find My + Google Find Hub + 6-Axis IMU</text>
+</svg>
