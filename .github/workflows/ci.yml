@@ -1,0 +1,32 @@
+name: Hardware & Firmware CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+jobs:
+  host-tests-and-checks:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Run C11 gesture engine host unit tests (-Wall -Wextra -Werror)
+        run: python3 firmware/tests/run_host_tests.py
+      - name: Run power budget simulation
+        run: python3 tools/power_sim.py
+      - name: Verify KiCad ERC and DRC reports have 0 violations
+        run: |
+          python3 - << 'EOF'
+          import json, sys
+          for path in ("docs/erc_report.json", "docs/drc_report.json"):
+              data = json.load(open(path))
+              errs = [v for s in data.get("sheets", [data]) for v in s.get("violations", []) if v.get("severity") == "error"]
+              errs += [v for v in data.get("unconnected_items", [])]
+              print(f"{path}: {len(errs)} errors")
+              if errs:
+                  sys.exit(1)
+          EOF
