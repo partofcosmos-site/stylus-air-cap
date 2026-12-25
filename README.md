@@ -1,3 +1,9 @@
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/partofcosmos-site/stylus-air-cap/main/.github/banner-dark.svg">
+  <source media="(prefers-color-scheme: light)" srcset="https://raw.githubusercontent.com/partofcosmos-site/stylus-air-cap/main/.github/banner-light.svg">
+  <img alt="stylus-air-cap: 3.76 g slip-on nRF54L15 tailcap for passive Wacom EMR styli." src="https://raw.githubusercontent.com/partofcosmos-site/stylus-air-cap/main/.github/banner-light.svg" width="100%">
+</picture>
+
 # AirCap (`stylus-air-cap`)
 
 Passive styli like the Samsung Galaxy Tab S9 FE+ S Pen (`EJ-PX510`) have no battery and no Bluetooth. You cannot use Air Actions. If you drop it somewhere, there is no way to track it or make it ring.
